@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commander Deck Generator - Scryfall Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --dark: #1a1a2e;
+            --light: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: var(--dark);
+            color: white;
+            padding: 2rem 0;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .status {
+            margin-top: 10px;
+            padding: 5px 15px;
+            display: inline-block;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .status.online {
+            background: var(--success);
+            color: white;
+        }
+
+        .status.offline {
+            background: var(--danger);
+            color: white;
+        }
+
+        .generator-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--secondary);
+        }
+
+        .suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            z-index: 100;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .suggestions.active {
+            display: block;
+        }
+
+        .suggestion-item {
+            padding: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .suggestion-item:hover {
+            background: #f8f9fa;
+        }
+
+        .suggestion-item img {
+            width: 50px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            text-transform: uppercase;
+            width: 100%;
+            transition: transform 0.3s;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .deck-display {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: none;
+        }
+
+        .deck-display.active {
+            display: block;
+        }
+
+        .deck-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .commander-img {
+            width: 200px;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            margin: 20px auto;
+            display: block;
+        }
+
+        .deck-stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--secondary);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .view-toggle {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .view-btn {
+            padding: 10px 20px;
+            border: 2px solid var(--secondary);
+            background: white;
+            color: var(--secondary);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .view-btn.active {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .card-img {
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+            cursor: pointer;
+        }
+
+        .card-img:hover {
+            transform: scale(1.05);
+        }
+
+        .text-view {
+            display: none;
+        }
+
+        .text-view.active {
+            display: block;
+        }
+
+        .category {
+            margin-bottom: 30px;
+        }
+
+        .category-header {
+            background: linear-gradient(90deg, var(--primary), transparent);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .card-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .card-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .card-row:hover {
+            background: #e9ecef;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--secondary);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            animation: slideIn 0.3s;
+            z-index: 1000;
+        }
+
+        .message.success {
+            background: var(--success);
+            color: white;
+        }
+
+        .message.error {
+            background: var(--danger);
+            color: white;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>⚔️ Commander Deck Generator ⚔️</h1>
+        <p>Powered by Scryfall's Complete Database</p>
+        <span class="status online" id="status">Checking API...</span>
+    </header>
+
+    <div class="container">
+        <div class="generator-section">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Commander</label>
+                    <input type="text" id="commander-search" placeholder="Search any legendary creature...">
+                    <div class="suggestions" id="suggestions"></div>
+                </div>
+                <div class="form-group">
+                    <label>Strategy</label>
+                    <select id="strategy">
+                        <option value="balanced">Balanced</option>
+                        <option value="aggro">Aggro</option>
+                        <option value="control">Control</option>
+                        <option value="combo">Combo</option>
+                        <option value="tribal">Tribal</option>
+                        <option value="ramp">Ramp</option>
+                        <option value="tokens">Tokens</option>
+                        <option value="voltron">Voltron</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Budget</label>
+                    <select id="budget">
+                        <option value="budget">Budget (<$2/card)</option>
+                        <option value="casual">Casual (<$10/card)</option>
+                        <option value="focused">Focused (<$50/card)</option>
+                        <option value="unlimited">No Limit</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Card Pool</label>
+                    <select id="pool">
+                        <option value="edhrec">Most Popular (EDHREC)</option>
+                        <option value="recent">Recent Sets (2022+)</option>
+                        <option value="all">All Legal Cards</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn" id="generate" onclick="generateDeck()">Generate Deck</button>
+        </div>
+
+        <div class="deck-display" id="deck-display">
+            <div class="deck-header">
+                <h2 id="deck-title">Your Commander Deck</h2>
+                <img class="commander-img" id="commander-img" style="display:none;">
+                <div class="deck-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="total">100</div>
+                        <div class="stat-label">Cards</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="avg-cmc">0</div>
+                        <div class="stat-label">Avg CMC</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="creatures">0</div>
+                        <div class="stat-label">Creatures</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="lands">0</div>
+                        <div class="stat-label">Lands</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="view-toggle">
+                <button class="view-btn active" onclick="switchView('text')">Text View</button>
+                <button class="view-btn" onclick="switchView('images')">Image View</button>
+                <button class="view-btn" onclick="exportDeck()">Export</button>
+            </div>
+
+            <div class="text-view active" id="text-view"></div>
+            <div class="cards-grid" id="image-view" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const SCRYFALL_API = 'https://api.scryfall.com';
+        let currentCommander = null;
+        let currentDeck = null;
+        let searchTimeout;
+        let apiOnline = true;
+
+        // Rate limiting helper
+        const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        // Check API status
+        async function checkAPI() {
+            try {
+                const response = await fetch(`${SCRYFALL_API}/cards/named?exact=Sol Ring`);
+                if (response.ok) {
+                    document.getElementById('status').textContent = 'API Online';
+                    document.getElementById('status').className = 'status online';
+                    apiOnline = true;
+                } else {
+                    throw new Error('API Error');
+                }
+            } catch (error) {
+                document.getElementById('status').textContent = 'API Offline - Using Fallback';
+                document.getElementById('status').className = 'status offline';
+                apiOnline = false;
+            }
+        }
+
+        // Fetch from Scryfall with rate limiting
+        async function fetchScryfall(endpoint, params = {}) {
+            if (!apiOnline) return getFallbackData(endpoint, params);
+            
+            await delay(100); // Rate limit: 10 requests per second
+            
+            try {
+                const query = new URLSearchParams(params).toString();
+                const url = `${SCRYFALL_API}${endpoint}${query ? '?' + query : ''}`;
+                const response = await fetch(url);
+                
+                if (response.status === 429) {
+                    await delay(1000);
+                    return fetchScryfall(endpoint, params);
+                }
+                
+                if (!response.ok) throw new Error('API Error');
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Scryfall error:', error);
+                return getFallbackData(endpoint, params);
+            }
+        }
+
+        // Fallback data when API is down
+        function getFallbackData(endpoint, params) {
+            const commanders = [
+                {
+                    name: "Atraxa, Praetors' Voice",
+                    mana_cost: "{G}{W}{U}{B}",
+                    color_identity: ["W","U","B","G"],
+                    type_line: "Legendary Creature — Phyrexian Angel Horror",
+                    cmc: 4,
+                    image_uris: { normal: "https://cards.scryfall.io/normal/front/d/0/d0d33d52-3d28-4635-b985-51e126289259.jpg" }
+                },
+                {
+                    name: "Edgar Markov",
+                    mana_cost: "{3}{R}{W}{B}",
+                    color_identity: ["W","B","R"],
+                    type_line: "Legendary Creature — Vampire Knight",
+                    cmc: 6,
+                    image_uris: { normal: "https://cards.scryfall.io/normal/front/8/d/8d94b8ec-ecda-43c8-a60e-1ba33e6a54a4.jpg" }
+                }
+            ];
+            
+            if (endpoint.includes('search')) {
+                return { data: commanders };
+            }
+            
+            return commanders[0];
+        }
+
+        // Search commanders
+        document.getElementById('commander-search').addEventListener('input', function(e) {
+            clearTimeout(searchTimeout);
+            const query = e.target.value.trim();
+            
+            if (query.length < 2) {
+                document.getElementById('suggestions').classList.remove('active');
+                return;
+            }
+            
+            searchTimeout = setTimeout(() => searchCommanders(query), 300);
+        });
+
+        async function searchCommanders(query) {
+            const data = await fetchScryfall('/cards/search', {
+                q: `${query} type:legendary type:creature legal:commander`,
+                unique: 'cards',
+                order: 'edhrec'
+            });
+            
+            if (!data || !data.data) return;
+            
+            const suggestions = document.getElementById('suggestions');
+            suggestions.innerHTML = '';
+            
+            data.data.slice(0, 10).forEach(card => {
+                const item = document.createElement('div');
+                item.className = 'suggestion-item';
+                
+                const img = document.createElement('img');
+                img.src = card.image_uris?.art_crop || card.image_uris?.normal || '';
+                
+                const info = document.createElement('div');
+                info.innerHTML = `<strong>${card.name}</strong><br><small>${card.type_line}</small>`;
+                
+                item.appendChild(img);
+                item.appendChild(info);
+                
+                item.onclick = () => selectCommander(card);
+                suggestions.appendChild(item);
+            });
+            
+            suggestions.classList.add('active');
+        }
+
+        function selectCommander(card) {
+            currentCommander = card;
+            document.getElementById('commander-search').value = card.name;
+            document.getElementById('suggestions').classList.remove('active');
+            showMessage('Commander selected!', 'success');
+        }
+
+        async function generateDeck() {
+            if (!currentCommander) {
+                showMessage('Please select a commander!', 'error');
+                return;
+            }
+            
+            const btn = document.getElementById('generate');
+            btn.disabled = true;
+            btn.textContent = 'Generating...';
+            
+            document.getElementById('deck-display').classList.add('active');
+            document.getElementById('text-view').innerHTML = '<div class="loading"><div class="spinner"></div><p>Building your deck...</p></div>';
+            
+            try {
+                const deck = await buildDeck();
+                currentDeck = deck;
+                displayDeck(deck);
+                showMessage('Deck generated!', 'success');
+            } catch (error) {
+                showMessage('Error generating deck', 'error');
+            }
+            
+            btn.disabled = false;
+            btn.textContent = 'Generate Deck';
+        }
+
+        async function buildDeck() {
+            const strategy = document.getElementById('strategy').value;
+            const budget = document.getElementById('budget').value;
+            const colors = currentCommander.color_identity.join('') || 'C';
+            
+            const budgetMap = {
+                'budget': 'usd<2',
+                'casual': 'usd<10',
+                'focused': 'usd<50',
+                'unlimited': ''
+            };
+            
+            const categories = {
+                'Lands': 37,
+                'Creatures': strategy === 'aggro' ? 35 : 25,
+                'Artifacts': 10,
+                'Instants': strategy === 'control' ? 15 : 10,
+                'Sorceries': 8,
+                'Enchantments': strategy === 'tokens' ? 12 : 7,
+                'Planeswalkers': 2
+            };
+            
+            const deck = { commander: currentCommander, cards: {} };
+            
+            for (const [category, count] of Object.entries(categories)) {
+                deck.cards[category] = await fetchCards(category, colors, count, budgetMap[budget]);
+            }
+            
+            // Adjust to exactly 99 cards
+            const total = Object.values(deck.cards).flat().length;
+            if (total < 99) {
+                const needed = 99 - total;
+                deck.cards['Lands'] = deck.cards['Lands'].concat(generateBasicLands(colors, needed));
+            }
+            
+            return deck;
+        }
+
+        async function fetchCards(category, colors, count, budget) {
+            const typeMap = {
+                'Lands': 'type:land',
+                'Creatures': 'type:creature',
+                'Artifacts': 'type:artifact',
+                'Instants': 'type:instant',
+                'Sorceries': 'type:sorcery',
+                'Enchantments': 'type:enchantment',
+                'Planeswalkers': 'type:planeswalker'
+            };
+            
+            if (category === 'Lands') {
+                return generateLands(colors, count);
+            }
+            
+            const query = `${typeMap[category]} id<=${colors} legal:commander ${budget}`.trim();
+            const data = await fetchScryfall('/cards/search', {
+                q: query,
+                order: 'edhrec',
+                unique: 'cards'
+            });
+            
+            if (!data || !data.data) return [];
+            
+            // Random selection from top cards
+            const pool = data.data.slice(0, count * 3);
+            const selected = [];
+            const used = new Set();
+            
+            while (selected.length < count && pool.length > 0) {
+                const idx = Math.floor(Math.random() * pool.length);
+                const card = pool[idx];
+                if (!used.has(card.name)) {
+                    used.add(card.name);
+                    selected.push(card);
+                }
+                pool.splice(idx, 1);
+            }
+            
+            return selected;
+        }
+
+        function generateLands(colors, count) {
+            const lands = [];
+            const basics = {
+                'W': 'Plains',
+                'U': 'Island',
+                'B': 'Swamp',
+                'R': 'Mountain',
+                'G': 'Forest'
+            };
+            
+            // Add Command Tower for multicolor
+            if (colors.length > 1) {
+                lands.push({
+                    name: 'Command Tower',
+                    type_line: 'Land',
+                    mana_cost: '',
+                    cmc: 0,
+                    image_uris: { normal: 'https://cards.scryfall.io/normal/front/e/c/ec1f1041-f667-4b73-b1f2-e5bcae84095e.jpg' }
+                });
+            }
+            
+            // Add basics
+            const remaining = count - lands.length;
+            const perColor = Math.floor(remaining / (colors.length || 1));
+            
+            for (const color of colors) {
+                const basic = basics[color];
+                for (let i = 0; i < perColor; i++) {
+                    lands.push({
+                        name: basic,
+                        type_line: 'Basic Land',
+                        mana_cost: '',
+                        cmc: 0,
+                        image_uris: { normal: `https://cards.scryfall.io/normal/front/0/0/00000000-0000-0000-0000-000000000000.jpg` }
+                    });
+                }
+            }
+            
+            return lands;
+        }
+
+        function generateBasicLands(colors, count) {
+            const basics = {
+                'W': 'Plains',
+                'U': 'Island',
+                'B': 'Swamp',
+                'R': 'Mountain',
+                'G': 'Forest'
+            };
+            
+            const lands = [];
+            for (let i = 0; i < count; i++) {
+                const color = colors[i % colors.length] || 'C';
+                lands.push({
+                    name: color === 'C' ? 'Wastes' : basics[color],
+                    type_line: 'Basic Land',
+                    mana_cost: '',
+                    cmc: 0
+                });
+            }
+            return lands;
+        }
+
+        function displayDeck(deck) {
+            document.getElementById('deck-title').textContent = `${deck.commander.name} Deck`;
+            
+            if (deck.commander.image_uris?.normal) {
+                const img = document.getElementById('commander-img');
+                img.src = deck.commander.image_uris.normal;
+                img.style.display = 'block';
+            }
+            
+            // Calculate stats
+            let totalCmc = 0;
+            let nonLands = 0;
+            let creatures = 0;
+            let lands = 0;
+            
+            Object.entries(deck.cards).forEach(([category, cards]) => {
+                if (category === 'Creatures') creatures = cards.length;
+                if (category === 'Lands') lands = cards.length;
+                
+                cards.forEach(card => {
+                    if (category !== 'Lands') {
+                        totalCmc += card.cmc || 0;
+                        nonLands++;
+                    }
+                });
+            });
+            
+            document.getElementById('avg-cmc').textContent = nonLands ? (totalCmc / nonLands).toFixed(2) : '0';
+            document.getElementById('creatures').textContent = creatures;
+            document.getElementById('lands').textContent = lands;
+            
+            // Display text view
+            const textView = document.getElementById('text-view');
+            textView.innerHTML = '';
+            
+            Object.entries(deck.cards).forEach(([category, cards]) => {
+                const section = document.createElement('div');
+                section.className = 'category';
+                
+                const header = document.createElement('div');
+                header.className = 'category-header';
+                header.innerHTML = `<span>${category}</span><span>${cards.length}</span>`;
+                
+                const list = document.createElement('div');
+                list.className = 'card-list';
+                
+                cards.forEach(card => {
+                    const row = document.createElement('div');
+                    row.className = 'card-row';
+                    row.innerHTML = `<span>${card.name}</span><span>${card.mana_cost || ''}</span>`;
+                    list.appendChild(row);
+                });
+                
+                section.appendChild(header);
+                section.appendChild(list);
+                textView.appendChild(section);
+            });
+            
+            // Display image view
+            const imageView = document.getElementById('image-view');
+            imageView.innerHTML = '';
+            
+            if (deck.commander.image_uris?.normal) {
+                const img = document.createElement('img');
+                img.className = 'card-img';
+                img.src = deck.commander.image_uris.normal;
+                imageView.appendChild(img);
+            }
+            
+            Object.values(deck.cards).flat().forEach(card => {
+                if (card.image_uris?.normal) {
+                    const img = document.createElement('img');
+                    img.className = 'card-img';
+                    img.src = card.image_uris.normal;
+                    img.loading = 'lazy';
+                    imageView.appendChild(img);
+                }
+            });
+        }
+
+        function switchView(view) {
+            const textView = document.getElementById('text-view');
+            const imageView = document.getElementById('image-view');
+            const buttons = document.querySelectorAll('.view-btn');
+            
+            buttons.forEach(b => b.classList.remove('active'));
+            
+            if (view === 'text') {
+                textView.style.display = 'block';
+                textView.classList.add('active');
+                imageView.style.display = 'none';
+                buttons[0].classList.add('active');
+            } else {
+                textView.style.display = 'none';
+                textView.classList.remove('active');
+                imageView.style.display = 'grid';
+                buttons[1].classList.add('active');
+            }
+        }
+
+        function exportDeck() {
+            if (!currentDeck) return;
+            
+            let text = `// ${currentDeck.commander.name} Commander Deck\n\n`;
+            text += `1 ${currentDeck.commander.name}\n\n`;
+            
+            Object.entries(currentDeck.cards).forEach(([category, cards]) => {
+                text += `// ${category} (${cards.length})\n`;
+                cards.forEach(card => {
+                    text += `1 ${card.name}\n`;
+                });
+                text += '\n';
+            });
+            
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${currentDeck.commander.name.replace(/[^a-z0-9]/gi, '_')}_deck.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showMessage('Deck exported!', 'success');
+        }
+
+        function showMessage(text, type) {
+            const msg = document.createElement('div');
+            msg.className = `message ${type}`;
+            msg.textContent = text;
+            document.body.appendChild(msg);
+            setTimeout(() => msg.remove(), 3000);
+        }
+
+        // Close suggestions on outside click
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.form-group')) {
+                document.getElementById('suggestions').classList.remove('active');
+            }
+        });
+
+        // Check API on load
+        checkAPI();
+    </script>
+</body>
+</html>
